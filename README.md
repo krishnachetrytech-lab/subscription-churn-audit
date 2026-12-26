@@ -25,7 +25,7 @@ Before recommending marketing budget shifts or checkout redesigns, this audit va
 - **Instrumentation & Data Quality Fixes:** Flagged and removed rapid duplicate mobile `begin_checkout` retries (≤5s window) and backfilled missing `utm_source` tags on payment-redirect `purchase` events using session-level touchpoint context.
 - **Estimated Business Impact:** Closing a conservative **25%** of the mobile checkout-to-purchase gap yields **+23.6 incremental orders** (**~€1,745.83** in estimated recoverable revenue at mobile's **€74.11** AOV).
 
-![Multi-Channel Conversion & Funnel Leak Audit Dashboard](Output/outputs.png)
+![Multi-Channel Conversion & Funnel Leak Audit Dashboard](outputs/churn_summary.png)
 
 ---
 

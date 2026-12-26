@@ -1,60 +1,81 @@
-@'
-# Cohort Retention & Subscription Churn Audit
+# Multi-Channel Conversion & Funnel Leak Audit
 
-![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
-![SQL SQLite](https://img.shields.io/badge/SQL-SQLite-003B57)
-![Data Analytics Portfolio](https://img.shields.io/badge/Portfolio-Data%20Analytics-2ea44f)
-![License MIT](https://img.shields.io/badge/License-MIT-yellow)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQL-SQLite-003B57?logo=sqlite&logoColor=white)
+![Tableau](https://img.shields.io/badge/BI-Tableau-E97627?logo=tableau&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
-End-to-end billing reconciliation, cohort retention, and revenue-leakage audit built to demonstrate production-minded data quality checks and lifecycle analytics.
+An end-to-end event telemetry audit, data reconciliation pipeline, and conversion funnel analysis designed to isolate genuine UX/checkout friction from tracking instrumentation bugs prior to reallocating paid media spend or shipping product changes.
 
-- **Author:** Krishna Chetry
-- **Role Focus:** Data Analyst / Analytics Engineering Intern
-- **Stack:** Python (`pandas`, `numpy`, `matplotlib`), SQLite, SQL (CTEs & Aggregations)
-- **Dataset:** Reproducible synthetic billing log (`3,959` raw events across `starter`, `pro`, and `team` plans)
-- **Companion Project:** [Multi-Channel Conversion & Funnel Leak Audit](https://github.com/krishnachetrytech-lab/Data_analyst_Project)
-
----
-
-## 🚀 Quick Access — Pipeline Modules
-
-Each stage of the audit is modularized so data generation, cleaning, SQL analysis, and visualization can be run independently:
-
-| Stage | File | Focus | Output |
-| :--- | :--- | :--- | :--- |
-| **1. Data Generation** | `01_make_subscriptions.py` | Synthetic billing logs with promos, refunds, retry duplicates & bad dates | `data/subscriptions_raw.csv` |
-| **2. Reconciliation** | `02_clean_and_reconcile.py` | Date quarantine, retry deduplication, cohort & net-revenue calculation | `data/subscriptions_clean.csv`, `outputs/churn.db` |
-| **3. Cohort SQL** | `03_cohorts_and_churn.sql` | CTE-based retention curves, gross vs. net revenue & refund leakage | `outputs/cohort_summary.csv` |
-| **4. Impact & Chart** | `04_churn_impact.py` | Plan retention visualization & -3pp churn sensitivity estimate | `outputs/churn_summary.png` |
-
----
-
-## 📊 Key Findings & Data Quality Summary
-
-Before computing retention or recurring revenue metrics, the pipeline audits and reconciles raw billing telemetry:
-
-| Audit Metric | Count / Value |
+| Attribute | Details |
 | :--- | :--- |
-| Raw billing events generated | `3,959` rows |
-| Quarantined impossible dates (`1970-01-01`) | `5` rows |
-| Duplicate retry charges dropped | `70` rows |
-| Plans modeled | `starter` (€19/mo), `pro` (€49/mo), `team` (€99/mo) |
-
-![Retention by Plan](outputs/churn_summary.png)
+| **Author** | Krishna Chetry |
+| **Role Focus** | Data Analyst / Analytics Engineering Intern |
+| **Tech Stack** | Python (`pandas`, `sqlite3`), SQL (distinct-session aggregations), Tableau |
+| **Repository** | [krishnachetrytech-lab/Data_analyst_Project](https://github.com/krishnachetrytech-lab/Data_analyst_Project) |
+| **Companion Project** | [Cohort Retention & Subscription Churn Audit](https://github.com/krishnachetrytech-lab/subscription-churn-audit) |
 
 ---
 
-## ⚙️ How to Run Locally
+## Executive Summary
 
-```powershell
-# 1. Generate raw billing data
-python 01_make_subscriptions.py
+Before recommending marketing budget shifts or checkout redesigns, this audit validates raw event logs against two common telemetry failures—duplicate retry bursts and payment-redirect attribution loss:
 
-# 2. Clean, quarantine bad dates, deduplicate retries, and load SQLite
-python 02_clean_and_reconcile.py
+- **Primary Conversion Leak:** After reconciliation, mobile checkout-to-purchase converts at **20.2%** (42 / 208) compared to **65.5%** (93 / 142) on desktop—a **45.3 percentage-point gap**.
+- **Instrumentation & Data Quality Fixes:** Flagged and removed rapid duplicate mobile `begin_checkout` retries (≤5s window) and backfilled missing `utm_source` tags on payment-redirect `purchase` events using session-level touchpoint context.
+- **Estimated Business Impact:** Closing a conservative **25%** of the mobile checkout-to-purchase gap yields **+23.6 incremental orders** (**~€1,745.83** in estimated recoverable revenue at mobile's **€74.11** AOV).
 
-# 3. Execute cohort retention & revenue-leakage SQL query
-python -c "import sqlite3, pandas as pd; conn = sqlite3.connect('outputs/churn.db'); df = pd.read_sql(open('03_cohorts_and_churn.sql').read(), conn); df.to_csv('outputs/cohort_summary.csv', index=False); conn.close()"
+![Multi-Channel Conversion & Funnel Leak Audit Dashboard](Output/outputs.png)
 
-# 4. Generate retention curve & sensitivity chart
-python 04_churn_impact.py
+---
+
+## Architecture & Pipeline Modules
+
+| Stage | Script / Artifact | Responsibility | Output |
+| :---: | :--- | :--- | :--- |
+| **01** | `01_make_data.py` | Generates reproducible synthetic e-commerce event logs with planted retry and redirect-loss anomalies | Raw event dataset |
+| **02** | `02_audit_and_clean.py` | Deduplicates rapid retries (≤5s per session/step) and backfills `NULL` UTMs into `utm_clean` | `events_clean.csv`, `funnel.db` |
+| **03** | `03_funnel.sql` | Aggregates distinct-session progression (`view` → `cart` → `checkout` → `purchase`) by device | Cleaned funnel table |
+| **04** | `04_roi_calc.py` | Computes conversion rates, AOV, and conservative 25% gap-closure revenue recovery | Lift & sensitivity metrics |
+| **05** | `Output/outputs.png` | One-page executive Tableau dashboard summarizing device drop-off and attribution recovery | Visual report export |
+
+---
+
+## Key Metrics — Cleaned Funnel Performance
+
+All metrics below are computed at the **distinct-session grain** after deduplicating retry events and reconciling missing attribution parameters:
+
+| Device | Views | Carts | Checkouts | Purchases | Revenue (€) | Checkout → Buy | AOV (€) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Desktop** | 560 | 256 | 142 | 93 | €6,811.86 | **65.5%** | €73.25 |
+| **Mobile** | 940 | 420 | 208 | 42 | €3,112.74 | **20.2%** | €74.11 |
+
+> **Methodology Note:** Using `COUNT(DISTINCT session_id)` instead of `COUNT(*)` prevents repeated front-end clicks or network retries from inflating upper- and mid-funnel counts.
+
+---
+
+## Attribution Audit Snapshot
+
+Raw `purchase` logs contained **7 unattributed (`Null`) orders** caused by payment-gateway redirect parameter loss, alongside `direct` (28), `email` (36), `organic_search` (43), and `paid_social` (21). Backfilling each missing tag from the session's first known touchpoint correctly re-attributes those **7 `Null` purchases back to `paid_social`**, restoring accurate channel ROI reporting.
+
+---
+
+## Reproduction & Local Setup
+
+### Prerequisites
+- Python **3.12+**
+- `pandas` (SQLite is included in the Python standard library)
+
+### Run the Pipeline
+```bash
+# 1. Generate synthetic raw event log with planted tracking/UX bugs
+python 01_make_data.py
+
+# 2. Audit duplicates & missing UTMs; export events_clean.csv and funnel.db
+python 02_audit_and_clean.py
+
+# 3. Execute session-level funnel SQL query against SQLite
+python -c "import sqlite3, pandas as pd; conn = sqlite3.connect('funnel.db'); print(pd.read_sql(open('03_funnel.sql').read(), conn)); conn.close()"
+
+# 4. Compute conversion rates, AOV, and 25% gap-closure lift
+python 04_roi_calc.py
